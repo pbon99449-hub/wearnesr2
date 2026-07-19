@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useState, useMemo } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FiSearch } from "react-icons/fi";
 import { FaMale, FaFemale, FaChild, FaUser } from "react-icons/fa";
 import { IoIosHeart, IoIosHeartEmpty } from "react-icons/io";
@@ -12,20 +12,83 @@ import {
 } from "../../utils/wishlistStorage";
 import { toggleCartItem } from "../../utils/cartStorage";
 
+// Product data with Bangla and English names for better search
+const allProducts = [
+  { id: 'arg-1', slug: 'football-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', titleBn: 'আর্জেন্টিনা ২০২৬ ওয়ার্ল্ড কাপ জার্সি', price: '৳690', image: arg, category: 'mens', tags: ['football', 'jersey', 'sports', 'ফুটবল', 'জার্সি', 'স্পোর্টস'] },
+  { id: 'arg-2', slug: 'argentina-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', titleBn: 'আর্জেন্টিনা ২০২৬ ওয়ার্ল্ড কাপ জার্সি', price: '৳690', image: arg, category: 'mens', tags: ['football', 'jersey', 'argentina', 'ফুটবল', 'জার্সি'] },
+  { id: 'arg-3', slug: 'brazil-jersey', title: 'Brazil 2026 World Cup Home Jersey - Fan Edition', titleBn: 'ব্রাজিল ২০২৬ ওয়ার্ল্ড কাপ জার্সি', price: '৳690', image: arg, category: 'mens', tags: ['football', 'jersey', 'brazil', 'ফুটবল', 'জার্সি', 'ব্রাজিল'] },
+  { id: 'arg-4', slug: 'germany-jersey', title: 'Germany 2026 World Cup Home Jersey - Fan Edition', titleBn: 'জার্মানি ২০২৬ ওয়ার্ল্ড কাপ জার্সি', price: '৳690', image: arg, category: 'mens', tags: ['football', 'jersey', 'germany', 'ফুটবল', 'জার্সি', 'জার্মানি'] },
+  { id: 'tshirt-1', slug: 'polo-t-shirt', title: 'Classic Polo T-Shirt for Men', titleBn: 'ক্লাসিক পোলো টি-শার্ট', price: '৳450', image: arg, category: 'mens', tags: ['polo', 't-shirt', 'tshirt', 'পোলো', 'টি-শার্ট', 'শার্ট'] },
+  { id: 'tshirt-2', slug: 'casual-t-shirt', title: 'Casual Cotton T-Shirt', titleBn: 'ক্যাজুয়াল কটন টি-শার্ট', price: '৳350', image: arg, category: 'mens', tags: ['cotton', 't-shirt', 'casual', 'কটন', 'টি-শার্ট', 'ক্যাজুয়াল'] },
+  { id: 'hoodie-1', slug: 'men-hoodie', title: 'Premium Hoodie for Men', titleBn: 'পুরুষদের প্রিমিয়াম হুডি', price: '৳1200', image: arg, category: 'mens', tags: ['hoodie', 'premium', 'winter', 'হুডি', 'প্রিমিয়াম', 'শীত'] },
+  { id: 'hoodie-2', slug: 'zipper-hoodie', title: 'Full Zipper Hoodie Jacket', titleBn: 'ফুল জিপার হুডি জ্যাকেট', price: '৳1500', image: arg, category: 'mens', tags: ['hoodie', 'zipper', 'jacket', 'হুডি', 'জিপার', 'জ্যাকেট'] },
+  { id: 'women-1', slug: 'women-sports-trouser', title: 'Women Sports Trouser', titleBn: 'মহিলাদের স্পোর্টস ট্রাউজার', price: '৳650', image: arg, category: 'womens', tags: ['women', 'sports', 'trouser', 'মহিলা', 'স্পোর্টস', 'ট্রাউজার'] },
+  { id: 'women-2', slug: 'women-shorts', title: 'Women Casual Shorts', titleBn: 'মহিলাদের ক্যাজুয়াল শর্টস', price: '৳450', image: arg, category: 'womens', tags: ['women', 'shorts', 'casual', 'মহিলা', 'শর্টস'] },
+  { id: 'kids-1', slug: 'kids-sports-trouser', title: 'Kids Sports Trouser', titleBn: 'বাচ্চাদের স্পোর্টস ট্রাউজার', price: '৳450', image: arg, category: 'kids', tags: ['kids', 'sports', 'trouser', 'বাচ্চা', 'স্পোর্টস', 'ট্রাউজার'] },
+  { id: 'kids-2', slug: 'kids-shorts', title: 'Kids Casual Shorts', titleBn: 'বাচ্চাদের ক্যাজুয়াল শর্টস', price: '৳350', image: arg, category: 'kids', tags: ['kids', 'shorts', 'বাচ্চা', 'শর্টস'] },
+  { id: 'sports-1', slug: 'sports-trouser', title: 'Men Sports Trouser', titleBn: 'পুরুষদের স্পোর্টস ট্রাউজার', price: '৳750', image: arg, category: 'sports', tags: ['sports', 'trouser', 'pant', 'স্পোর্টস', 'ট্রাউজার', 'প্যান্ট'] },
+  { id: 'sports-2', slug: 'panjabi', title: 'Premium Panjabi for Men', titleBn: 'পুরুষদের প্রিমিয়াম পাঞ্জাবি', price: '৳1500', image: arg, category: 'sports', tags: ['panjabi', 'premium', 'পাঞ্জাবি', 'প্রিমিয়াম', 'ঈদ'] },
+  { id: 'mask-1', slug: 'face-mask', title: 'Cotton Face Mask - Pack of 5', titleBn: 'কটন ফেস মাস্ক - ৫ পিস', price: '৳250', image: arg, category: 'face-mask', tags: ['mask', 'face mask', 'cotton', 'মাস্ক', 'ফেস মাস্ক'] },
+  { id: 'acc-1', slug: 'cap', title: 'Premium Baseball Cap', titleBn: 'প্রিমিয়াম বেসবল ক্যাপ', price: '৳350', image: arg, category: 'face-mask', tags: ['cap', 'baseball', 'accessories', 'ক্যাপ', 'বেসবল'] },
+  { id: 'acc-2', slug: 'belt', title: 'Leather Belt for Men', titleBn: 'পুরুষদের লেদার বেল্ট', price: '৳450', image: arg, category: 'face-mask', tags: ['belt', 'leather', 'বেল্ট', 'লেদার'] },
+  { id: 'acc-3', slug: 'sunglass', title: 'Trendy Sunglasses', titleBn: 'ট্রেন্ডি সানগ্লাস', price: '৳550', image: arg, category: 'face-mask', tags: ['sunglass', 'sunglasses', 'সানগ্লাস', 'চশমা'] },
+  { id: 'acc-4', slug: 'watch', title: 'Sports Digital Watch', titleBn: 'স্পোর্টস ডিজিটাল ওয়াচ', price: '৳850', image: arg, category: 'face-mask', tags: ['watch', 'sports', 'digital', 'ঘড়ি', 'ওয়াচ'] },
+  { id: 'pajama-1', slug: 'cotton-pajama', title: 'Cotton Sleep Pajama', titleBn: 'কটন স্লিপ পাজামা', price: '৳550', image: arg, category: 'face-mask', tags: ['pajama', 'sleep', 'cotton', 'পাজামা', 'স্লিপ'] },
+  { id: 'jeans-1', slug: 'men-jeans', title: 'Slim Fit Blue Jeans', titleBn: 'স্লিম ফিট ব্লু জিন্স', price: '৳950', image: arg, category: 'face-mask', tags: ['jeans', 'slim', 'fit', 'pant', 'জিন্স', 'প্যান্ট'] },
+  { id: 'under-1', slug: 'men-underwear', title: 'Cotton Underwear Pack of 3', titleBn: 'কটন আন্ডারওয়্যার - ৩ পিস', price: '৳350', image: arg, category: 'face-mask', tags: ['underwear', 'cotton', 'আন্ডারওয়্যার'] },
+  { id: 'teens-1', slug: 'teens-trouser', title: 'Teens Sports Trouser', titleBn: 'কিশোরদের স্পোর্টস ট্রাউজার', price: '৳500', image: arg, category: 'teens', tags: ['teens', 'sports', 'trouser', 'কিশোর', 'স্পোর্টস'] },
+  { id: 'teens-2', slug: 'teens-shorts', title: 'Teens Casual Shorts', titleBn: 'কিশোরদের ক্যাজুয়াল শর্টস', price: '৳350', image: arg, category: 'teens', tags: ['teens', 'shorts', 'কিশোর', 'শর্টস'] },
+  { id: 'gen-1', slug: 'formal-shirt', title: 'White Formal Shirt', titleBn: 'সাদা ফরমাল শার্ট', price: '৳650', image: arg, category: 'mens', tags: ['formal', 'shirt', 'white', 'ফরমাল', 'শার্ট'] },
+  { id: 'gen-2', slug: 'tie', title: 'Professional Silk Tie', titleBn: 'প্রফেশনাল সিল্ক টাই', price: '৳250', image: arg, category: 'mens', tags: ['tie', 'silk', 'টাই', 'সিল্ক'] },
+  { id: 'gen-3', slug: 'socks', title: 'Cotton Socks Pack of 6', titleBn: 'কটন সক্স - ৬ পিস', price: '৳200', image: arg, category: 'mens', tags: ['socks', 'cotton', 'সক্স', 'মোজা'] },
+  { id: 'gen-4', slug: 'winter-jacket', title: 'Winter Puffer Jacket', titleBn: 'শীতের পাফার জ্যাকেট', price: '৳1800', image: arg, category: 'mens', tags: ['winter', 'jacket', 'puffer', 'শীত', 'জ্যাকেট'] },
+];
+
 const AllItem = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [likedIds, setLikedIds] = useState(() => getWishlistItems().map((item) => item.id));
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const products = [
-    { id: 'arg-1', slug: 'football-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-    { id: 'arg-2', slug: 'argentina-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-    { id: 'arg-3', slug: 'brazil-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-    { id: 'arg-4', slug: 'football-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-    { id: 'arg-5', slug: 'argentina-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-    { id: 'arg-6', slug: 'brazil-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-    { id: 'arg-7', slug: 'football-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-    { id: 'arg-8', slug: 'argentina-jersey', title: 'Argentina 2026 World Cup Home Jersey - Fan Edition', price: '৳690', image: arg },
-  ];
+  // Get category from URL
+  const categoryFilter = searchParams.get("category") || "";
+  const subcategoryFilter = searchParams.get("subcategory") || "";
+  const offerFilter = searchParams.get("offer") || "";
+
+  // Filter products based on search (Bangla + English), category, and subcategory
+  const filteredProducts = useMemo(() => {
+    let results = allProducts;
+
+    // Apply search filter (works in both Bangla and English)
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase().trim();
+      results = results.filter((p) => {
+        const searchableText = [
+          p.title.toLowerCase(),
+          p.titleBn.toLowerCase(),
+          ...p.tags.map(t => t.toLowerCase()),
+          p.category.toLowerCase(),
+          p.slug.toLowerCase(),
+        ].join(" ");
+        return searchableText.includes(query);
+      });
+    }
+
+    // Apply category filter
+    if (categoryFilter) {
+      results = results.filter((p) => p.category === categoryFilter);
+    }
+
+    // Apply subcategory filter
+    if (subcategoryFilter) {
+      const subSlug = subcategoryFilter.toLowerCase().replace(/-/g, " ");
+      results = results.filter((p) => 
+        p.tags.some(t => t.toLowerCase().includes(subSlug))
+      );
+    }
+
+    return results;
+  }, [searchQuery, categoryFilter, subcategoryFilter, offerFilter]);
 
   const handleWishlistToggle = (product) => {
     toggleWishlistItem({ id: product.id, title: product.title, image: product.image, price: product.price });
@@ -183,12 +246,29 @@ const AllItem = () => {
             <FiSearch size={22} className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
-              placeholder="Search a product"
+              placeholder="Search a product... (যে প্রোডাক্ট খুঁজবেন লিখুন)"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-[58px] rounded-xl border border-gray-300 pl-14 pr-5 text-[17px] outline-none focus:border-blue-500"
             />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500"
+              >
+                ✕
+              </button>
+            )}
           </div>
 
-          <h2 className="text-2xl font-bold mb-4">Product Section</h2>
+          <h2 className="text-2xl font-bold mb-4">
+            Product Section
+            {searchQuery && (
+              <span className="text-base font-normal text-gray-500 ml-3">
+                "{searchQuery}" এর জন্য {filteredProducts.length} টি প্রোডাক্ট পাওয়া গেছে
+              </span>
+            )}
+          </h2>
 
           <div className="flex flex-wrap gap-4 mb-10">
             <button className="flex items-center gap-2 px-6 h-[50px] rounded-full border border-blue-200 bg-blue-50 text-blue-600 font-medium hover:bg-blue-100 duration-300">
@@ -209,8 +289,17 @@ const AllItem = () => {
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-4">
-            {products.map((p) => (
+          {filteredProducts.length === 0 ? (
+            <div className="text-center py-20">
+              <FiSearch size={48} className="mx-auto text-gray-300 mb-4" />
+              <h3 className="text-xl font-semibold text-gray-600 mb-2">No products found</h3>
+              <p className="text-gray-400">
+                "{searchQuery}" এর জন্য কোন প্রোডাক্ট পাওয়া যায়নি। অন্য কিওয়ার্ড দিয়ে সার্চ করুন।
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-4">
+            {filteredProducts.map((p) => (
               <div
                 key={p.id}
                 onClick={() => navigate(`/chackout/${p.slug}`)}
@@ -268,6 +357,7 @@ const AllItem = () => {
               </div>
             ))}
           </div>
+          )}
         </div>
       </div>
     </section>
